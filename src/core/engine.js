@@ -38,7 +38,7 @@ export function createEngine(container, quality = 'high') {
 
   let render = () => renderer.render(scene, camera);
 
-  renderer.setAnimationLoop(() => {
+  function tick() {
     const dt = Math.min(clock.getDelta(), 0.1);
     const t = clock.elapsedTime;
     for (const fn of updaters) fn(dt, t);
@@ -46,7 +46,8 @@ export function createEngine(container, quality = 'high') {
     frames++;
     // 供 Playwright 自检脚本判断“已经画出几帧”
     if (frames === 2) window.__sceneReady = true;
-  });
+  }
+  renderer.setAnimationLoop(tick);
 
   return {
     renderer,
@@ -60,5 +61,8 @@ export function createEngine(container, quality = 'high') {
     setRenderFn: (fn) => (render = fn),
     /** 立刻渲染一帧（截图自检读像素用） */
     renderNow: () => render(),
+    /** 电影模式逐帧渲染：停掉自动循环，之后每调一次 step() 走一帧（时间由 performance.now 决定，见 cinema/film.js） */
+    pause: () => renderer.setAnimationLoop(null),
+    step: () => tick(),
   };
 }

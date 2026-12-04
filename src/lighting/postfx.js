@@ -3,6 +3,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { GradeShader } from '../cinema/grade.js';
 
 /**
  * 能识别透明叶片的 GTAO：原版在渲染法线/深度时用一个统一的覆盖材质，
@@ -73,11 +76,17 @@ class AlphaAwareGTAOPass extends GTAOPass {
   }
 }
 
-/** 建立后期链：RenderPass → GTAO（仅高画质）→ OutputPass（ACES 色调映射 + sRGB） */
-export function createPostFX(engine) {
+/**
+ * 建立后期链：RenderPass → GTAO（仅高画质）→ OutputPass（ACES 色调映射 + sRGB）
+ * 电影模式（opts.film）另外加：多重采样抗锯齿、泛光（亮处微微发光）、调色（暗部偏暖、暗角、胶片颗粒、宽银幕黑边、淡入淡出）
+ */
+export function createPostFX(engine, opts = {}) {
   const { renderer, scene, camera } = engine;
   const size = renderer.getSize(new THREE.Vector2());
-  const composer = new EffectComposer(renderer);
+  const film = !!opts.film;
+  const composer = film
+    ? new EffectComposer(renderer, new THREE.WebGLRenderTarget(size.x * renderer.getPixelRatio(), size.y * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: 4 }))
+    : new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   let gtao = null;
   if (engine.quality === 'high') {
@@ -87,8 +96,29 @@ export function createPostFX(engine) {
     gtao.blendIntensity = 0.9;
     composer.addPass(gtao);
   }
+  let bloom = null;
+  let grade = null;
+  if (film) {
+    // 太阳圆盘的亮度是几千，直接进泛光会糊成一大片：先把过亮的像素压到 maxLum 以下
+    const clamp = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, maxLum: { value: 6 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D tDiffuse; uniform float maxLum; varying vec2 vUv; void main() { vec4 c = texture2D(tDiffuse, vUv); float l = max(max(c.r, c.g), c.b); c.rgb *= min(1.0, maxLum / max(l, 1e-4)); gl_FragColor = c; }',
+    });
+    composer.addPass(clamp);
+    bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.3, 0.6, 1.2);
+    composer.addPass(bloom);
+  }
   composer.addPass(new OutputPass());
-  engine.onResize((w, h) => composer.setSize(w, h));
+  if (film) {
+    grade = new ShaderPass(GradeShader);
+    grade.uniforms.aspect.value = size.x / size.y;
+    composer.addPass(grade);
+  }
+  engine.onResize((w, h) => {
+    composer.setSize(w, h);
+    if (grade) grade.uniforms.aspect.value = w / h;
+  });
   engine.setRenderFn(() => composer.render());
-  return { composer, gtao };
+  return { composer, gtao, bloom, grade };
 }

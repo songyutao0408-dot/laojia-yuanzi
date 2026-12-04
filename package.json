@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "plan": "node scripts/gen-plan.mjs",
     "shots": "node scripts/screenshot.mjs",
-    "test:interact": "node scripts/interaction-test.mjs"
+    "test:interact": "node scripts/interaction-test.mjs",
+    "film": "node scripts/film.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

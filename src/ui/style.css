@@ -78,3 +78,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #d9c8a4; fon
 #enter button { font: inherit; font-size: 22px; font-weight: 700; letter-spacing: 4px; padding: 14px 36px; border-radius: 32px; border: 2px solid #fff3df; background: rgba(138, 59, 38, 0.95); color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,0.35); cursor: pointer; }
 #enter .sub { color: #fff3df; font-size: 14px; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
 @keyframes enterIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* 电影模式（?film=）：隐藏所有界面 */
+body.film #hud, body.film #time, body.film #compass, body.film #music, body.film #hud2, body.film #touch, body.film #enter { display: none !important; }
+body.film { cursor: none; background: #000; }

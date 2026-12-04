@@ -31,7 +31,8 @@
 - `npm run build:single` → `dist-single/index.html`（vite-plugin-singlefile，所有资源内联，可双击打开）
 - `npm run plan` → 重新生成 `docs/plan.svg`
 - `npm run build && npm run shots` → Playwright 无头浏览器截图到 `screenshots/`（已 gitignore），并检查黑屏和页面报错；`npm run shots -- father-dog father-face` 只截指定机位。机位列表在 `scripts/screenshot.mjs` 的 `SHOTS`（俯视、环绕、门口、北屋两间室内、厨房室内、院内看大门、台阶看院子）。Playwright 用本机全局安装的版本，不在 package.json 里
-- 页面支持 `?lamp=on`（里屋的灯一开始就开着）、`?tv=on`（外屋电视开着）、`?autoperf=off`（自检脚本都带上，否则无头浏览器 2 fps 会触发自动降档）、`?music=off`（不放音乐、不出“进入院子”遮罩，自检脚本都带上），`?view=top|orbit|walk` 直接打开指定视角，`&time=dawn|noon|dusk|night` 指定时间，`&quality=low|high` 指定画质，`&cam=x,y,z,tx,ty,tz` 指定相机位置/注视点；`window.__app` 暴露 engine / views 方便调试
+- 页面支持 `?lamp=on`（里屋的灯一开始就开着）、`?tv=on`（外屋电视开着）、`?autoperf=off`（自检脚本都带上，否则无头浏览器 2 fps 会触发自动降档）、`?music=off`（不放音乐、不出“进入院子”遮罩，自检脚本都带上），`?view=top|orbit|walk` 直接打开指定视角，`&time=dawn|noon|dusk|night` 指定时间，`&quality=low|high` 指定画质，`&cam=x,y,z,tx,ty,tz` 指定相机位置/注视点；`window.__app` 暴露 engine / views 方便调试；`?film=dusk|night|all` 电影模式（见下）
+- `npm run build && npm run film` → 电影模式离线逐帧渲染（scripts/film.mjs）：按 `layout.FILM` 的镜头一帧一帧渲染到 `film/frames-<镜头>/`，ffmpeg 合成 `film/<镜头>.mp4`，全部镜头再接成 `film/laojia-film.mp4` 配 BGM（`film/` 已 gitignore）；`npm run film -- dusk` 只渲染一个镜头，`npm run film -- --still dusk 1,5,9` 只拍静帧调机位。无 GPU 的测试机上 1920×804 每帧约 5 s；`FILM_SS=2` 超采样（慢 4 倍）
 - 部署：`.github/workflows/deploy.yml`，push 到 `main` 自动构建并发布到 GitHub Pages
   （线上地址：https://songyutao0408-dot.github.io/laojia-yuanzi/ ）；同时把单文件版放到网站 `/laojia-yuanzi.html`，并更新名为 `latest` 的 Release（附件 laojia-yuanzi.html）
 
@@ -99,8 +100,10 @@ src/
     kitchen.js          厨房室内（第 14 轮，按用户照片；风箱尺寸在 layout.KITCHEN.bellows，世界坐标）：黄泥内墙 + 灶上方熏黑、泥灰灶台 + 带耳大铁锅、灶膛（炭火、火苗、三根柴、橙色点光源，火力 = 0.35 + 推风箱攒的劲）、旧土黄色木风箱；第 16 轮内墙改成洋灰（墙裙 K.inside.dado 以下深灰 cementTex、以上浅灰 cementUpperTex）+ 掉皮露砖（K.inside.peel）；pump() 拉一下（按真实时间走：前 42% 往外拉火变小，后面往里推火变旺）；kitchenThings()（第 15 轮按照片添的杂物：木架子、洋瓷盆、暖水壶、缸子、小坛子、铝锅、面粉袋、玉米筐、蜂窝煤、大釉缸、筛子笊篱、辣椒串、小凳；位置在 layout.KITCHEN.shelf 等）
     innerCabinets.js    西北屋里屋东墙（正对门洞）的豆绿漆大衣柜（梅花喜鹊）+ 碗柜（推拉玻璃、碗盘茶杯、圆闹钟），第 17 轮按用户的图；尺寸在 WEST_ROOM.cabinets
     northWest.js        西北屋（东西 9 m）：隔墙分外屋（6 m）/里屋（3 m），门洞白布门帘（顶点动画，人走近被撩开）；墙面旧大白 + 墙根 0.55 m 水泥墙裙（finish() 给每面墙贴两层，外屋也用）、磨旧淡红砖地面；里屋的炕（东西两头顶墙，炕席、炕沿；中间试过竹床、木头床，用户都否了）、被子、拉线开关 + 15 瓦灯泡（lamp.pull() 开关，高画质点光源带阴影）、隔墙上三张挂历（用户给的明星挂历照片，第 20 轮换成新的三张 calendars/cal-1..3.webp，宽高比 0.69；calendarTex() 做旧，夹条 + 挂绳 + 钉子）、西南角水缸（复用 yard/waterVat.js）、两台做蜡烛的器具（按用户照片）+ 煤球炉、熏黑的南墙（窗洞处挖空）和顶棚
+  cinema/               电影模式（第 21 轮）：film.js 接管相机按 layout.FILM 的关键帧走（CatmullRom、两头缓入缓出、镜头之间淡入淡出），隐藏界面，阴影贴图加大到 4096；&ft=秒 停在某一刻；&render=1 把 performance.now 换成虚拟时钟、停掉自动循环，脚本调 __film.frame(i) 逐帧走（所有按真实时间的动画都严格等间隔）。grade.js 调色（S 曲线、暗部偏暖/偏蓝、暗角、颗粒、宽银幕黑边、fade）。后期链在 lighting/postfx.js 的 film 选项：4×MSAA → 压低过亮像素（太阳圆盘几千的亮度会让泛光糊成一片）→ UnrealBloom 泛光 → OutputPass → 调色
   ui/                   样式；timeSlider.js 时间滑块；hud.js 提示/操作说明/兜里计数/准星；compass.js 指北针；musicButton.js 音乐开关（指北针左边，偏好存在 localStorage 'laojia-bgm-v2'）
 scripts/
+  film.mjs              电影模式离线逐帧渲染 + ffmpeg 合成（第 21 轮）
   gen-plan.mjs          由 layout.js 生成 docs/plan.svg
   screenshot.mjs        自检截图
   interaction-test.mjs  交互自检（npm run test:interact，ONLY=A..L 可只跑部分）：只用真实按键/点击/触摸，从附近自己走过去：斜着进西北屋、进厨房、井边按 E、点按钮摘石榴、点画面摘石榴、打枣、手机摇杆进东北屋、手机点压水、摸大黄（H）、穿过门帘进里屋拉灯（I）、外屋走到电视跟前开电视/点屏幕关（J）、厨房按 E 拉风箱火变旺/低头点把手（K）、外屋里滚轮拉宽视野再拉回、切回环绕恢复（L）
@@ -148,6 +151,8 @@ docs/
 七步全部完成。之后追加：背景音乐（src/audio/，用户第一次点击/按键后开始循环，♪按钮开关并记住选择）。最初是代码合成的原创小曲，后按用户要求换成用户提供的 MP3（合成版在 git 历史 PR 9 里）。音乐默认开：加载完先直接试播，被浏览器自动播放策略拦下就显示“进入院子 ♪”遮罩（#enter），点一下开始。注意：无头 Chromium 不拦自动播放，而且 navigator.userActivation 一开始就是 true，测拦截路径要自己在 init script 里按 isTrusted 的输入事件模拟。
 
 之后的迭代（各屋室内）：先改 docs/scene-spec.md，室内放 src/interiors/，挂到 interior-anchor-* 上；每次改完照旧截图自检、开 PR。
+
+第 21 轮（试做）：电影模式（src/cinema/、scripts/film.mjs、layout.FILM）。对比 Golden Line 那个片子后，用户让先挑一两个镜头试试：① 傍晚“斜阳”：东梧桐树下朝西对着落日横移，逆光、金色雾气，母亲洗衣服在前景、父亲和大黄在中景、厨房门里透出灶火；② 夜里“灯”：人都进屋了，从院子南边慢慢推向北屋，里屋拉线灯和外屋电视开着、门窗透出暖光、月亮和星星。调镜头的经验：高处俯拍会露出院墙外又平又空的地面和剪纸似的远景，不好看；镜头别贴着三马车、厨房墙等大块东西；人物离镜头四米以上、最好逆光或夜里；太阳要先压亮度再进泛光。
 
 第 20 轮：西北屋里屋隔墙上的三张挂历换成用户新给的三张（src/interiors/calendars/cal-1..3.webp；用户要求把前两张底下的“公众号·追忆光影梦”水印抹掉了，用同一行旁边干净的纸面/蓝底盖住）；同步改完整 prompt（md + pdf）。
 

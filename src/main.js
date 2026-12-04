@@ -29,6 +29,7 @@ import { createTouchControls } from './controls/touch.js';
 import { createInteraction } from './controls/interact.js';
 import { createPumping } from './well/pumping.js';
 import { createPicking } from './trees/picking.js';
+import { createFilm } from './cinema/film.js';
 
 const params = new URLSearchParams(location.search);
 const quality = detectQuality();
@@ -63,7 +64,8 @@ const characters = createCharacters();
 scene.add(characters.group);
 const smoke = createSmoke();
 scene.add(smoke.object);
-const postfx = createPostFX(engine);
+const filmName = params.get('film');
+const postfx = createPostFX(engine, { film: !!filmName });
 const buildMs = Math.round(performance.now() - t0);
 console.info(`场景生成用时 ${buildMs} ms（画质：${quality}）`);
 document.getElementById('loading')?.classList.add('done');
@@ -144,7 +146,26 @@ if (params.get('lamp') === 'on') westRoom.lamp.set(true);
 // ?tv=on —— 外屋的电视一开始就开着（自检截图用）
 if (params.get('tv') === 'on') westRoom.tv.toggle();
 
-// ?autoperf=off 关闭按帧率自动降档（自检截图用：无头浏览器帧率极低）
-const perf = params.get('autoperf') === 'off' ? null : createPerfMonitor(engine, { gtao: postfx.gtao, sun: lighting.sun });
+// ?film=dusk|night|all —— 电影模式（第 21 轮）：相机按预设镜头走，加泛光调色；&ft=秒 停在某一刻，&render=1 离线逐帧渲染
+const film = filmName
+  ? createFilm(
+      {
+        engine,
+        lighting,
+        postfx,
+        scene,
+        hooks: {
+          setLamp: (on) => westRoom.lamp.set(on),
+          setTV: (on) => on !== westRoom.tv.on && westRoom.tv.toggle(),
+        },
+      },
+      filmName,
+      { ft: params.get('ft'), render: params.get('render') === '1' },
+    )
+  : null;
 
-window.__app = { westRoom, eastRoom, kitchenRoom, characters, boys, swing, bgm, engine, views, setView, lighting, buildMs, quality, pumping, interaction, perf };
+// ?autoperf=off 关闭按帧率自动降档（自检截图用：无头浏览器帧率极低）
+const perf = params.get('autoperf') === 'off' || film ? null : createPerfMonitor(engine, { gtao: postfx.gtao, sun: lighting.sun });
+
+window.__film = film;
+window.__app = { film, westRoom, eastRoom, kitchenRoom, characters, boys, swing, bgm, engine, views, setView, lighting, buildMs, quality, pumping, interaction, perf };

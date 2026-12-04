@@ -368,3 +368,48 @@ export const VIEWS = {
   walkStart: { x: -6.7, z: 6.5, look: [1, 0] }, // 站在大门口；look 为水平朝向 [dx, dz]，[1,0] = 面朝东（影背墙）
   orbitStart: { position: [17, 15, 21], target: [0, 1.5, 0] }, // 东南方斜上方
 };
+
+/**
+ * 电影模式（第 21 轮，?film=dusk|night|all）：每个镜头一段相机运动。
+ * keys：相机关键帧，pos 相机位置、look 注视点（世界坐标，米），按 CatmullRom 平滑穿过；时间均匀分布在 duration 里（两头缓入缓出）。
+ * time：时间滑块值（0 清晨 … 2 傍晚 … 3 夜晚）；fog：覆盖雾的远近（让院子里也有一点空气感）；
+ * bloom：泛光 [强度, 半径, 阈值]；hide：这个镜头里藏起来的人（按 name）；lamp / tv：里屋灯、外屋电视开着。
+ */
+export const FILM = {
+  fps: 24,
+  shots: [
+    {
+      id: 'dusk',
+      title: '斜阳',
+      duration: 10,
+      time: 2,
+      fov: 40,
+      // 东梧桐树下、小孩视线高度，朝西对着落日慢慢往北横移：逆光里父亲、大黄、母亲成了带金边的剪影（四五米开外），
+      // 右前景压水井和石榴从镜头前滑过（视差），远处厨房烟囱的炊烟被夕阳照亮
+      keys: [
+        { pos: [4.7, 1.3, 1.5], look: [-6, 1.9, -0.6] },
+        { pos: [4.62, 1.37, 0.9], look: [-6, 1.85, -1.1] },
+        { pos: [4.5, 1.45, 0.3], look: [-6, 1.8, -1.6] },
+      ],
+      fog: { near: 7, far: 85 },
+      bloom: [0.26, 0.6, 1.2],
+    },
+    {
+      id: 'night',
+      title: '灯',
+      duration: 10,
+      time: 3,
+      fov: 40,
+      lamp: true,
+      tv: true,
+      hide: ['father', 'mother', 'boys'],
+      keys: [
+        { pos: [2.6, 2.4, 5.6], look: [-1.6, 1.4, -4.5] },
+        { pos: [1.9, 1.75, 3.2], look: [-1.2, 1.55, -4.5] },
+        { pos: [1.2, 1.35, 1.0], look: [-0.9, 1.65, -4.5] },
+      ],
+      fog: { near: 8, far: 60 },
+      bloom: [0.7, 0.55, 0.55],
+    },
+  ],
+};
